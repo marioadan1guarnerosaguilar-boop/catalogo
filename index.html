@@ -1766,7 +1766,7 @@
 
     /* API Apps Script (fetch) */
     async function cargarCatalogoAPI(forzarRecarga = false) {
-      if (!API_URL || API_URL === "https://script.google.com/macros/s/AKfycbwej11fu7qRYU3P0ARtZAe2wKG2P8ZS1MXBxo2o0LC19aotmm9NiB6cq-99lJKCKGdDNQ/exec") {
+      if (!API_URL || API_URL === "PEGA_AQUI_TU_URL_EXEC") {
         throw new Error("Configura API_URL con la URL /exec de tu Web App.");
       }
       const accion = forzarRecarga ? "refrescar" : "catalogo";
