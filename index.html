@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Catálogo de Productos</title>
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
     body {
@@ -598,6 +598,23 @@
       border-color: #dc2626;
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
     }
+    .campo-consentimiento {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: #374151;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+    .campo-consentimiento input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      flex: 0 0 auto;
+      cursor: pointer;
+    }
     .ticket-box {
       background: #f9fafb;
       border: 1px dashed #9ca3af;
@@ -1078,6 +1095,16 @@
         <textarea id="clienteNotas" rows="2" placeholder="Ej. Color blanco, confirmar existencia..."></textarea>
       </div>
 
+      <div class="campo-form">
+        <label for="clienteWhatsApp">Tu WhatsApp (opcional, 10 dígitos)</label>
+        <input id="clienteWhatsApp" type="tel" inputmode="numeric" maxlength="15" placeholder="Ej. 238 123 4567">
+      </div>
+
+      <label class="campo-consentimiento" for="aceptaAvisos">
+        <input id="aceptaAvisos" type="checkbox">
+        <span>Quiero recibir avisos por WhatsApp cuando lleguen nuevos modelos o restock (puedo darme de baja cuando quiera).</span>
+      </label>
+
       <div id="vistaTicket" class="ticket-box">Agrega productos para generar tu ticket.</div>
       <div id="estadoRegistro" class="estado-registro" role="status" aria-live="polite"></div>
 
@@ -1130,8 +1157,8 @@
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwej11fu7qRYU3P0ARtZAe2wKG2P8ZS1MXBxo2o0LC19aotmm9NiB6cq-99lJKCKGdDNQ/exec";
-    const NUMERO_WHATSAPP = "522381353569";
+    const API_URL = "PEGA_AQUI_TU_URL_EXEC";
+    const NUMERO_WHATSAPP = "552381353569";
     const FOTOS_POR_PAGINA = 15;
     const STORAGE_KEY = "catalogo_carrito_v1";
     const HISTORIAL_KEY = "catalogo_historial_tickets_v1";
@@ -1169,41 +1196,50 @@
       return (texto || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     }
 
+    function normalizarWhatsAppMX(valor) {
+      const digitos = (valor || "").toString().replace(/\D/g, "");
+      if (!digitos) return "";
+      if (digitos.length === 10) return `52${digitos}`;
+      if (digitos.length === 12 && digitos.startsWith("52")) return digitos;
+      if (digitos.length === 13 && digitos.startsWith("521")) return `52${digitos.slice(3)}`;
+      return "";
+    }
+
     function esProductoCalzado(categoria) {
       const texto = normalizarTexto(categoria);
       if (!texto) return true;
       return !PALABRAS_SIN_TALLA.some(palabra => texto.includes(palabra));
     }
 
-function extraerPrecio(nombreArchivo, precioDirecto) {
-  if (typeof precioDirecto === "number" && !isNaN(precioDirecto) && precioDirecto > 0) {
-    return {
-      numero: precioDirecto,
-      texto: `$${precioDirecto.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
-    };
-  }
+    function extraerPrecio(nombreArchivo, precioDirecto) {
+      if (typeof precioDirecto === "number" && !isNaN(precioDirecto) && precioDirecto > 0) {
+        return {
+          numero: precioDirecto,
+          texto: `$${precioDirecto.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
+        };
+      }
 
-  const texto = (nombreArchivo || "").toString();
-  const matchSlug = texto.match(/__(\d+(?:[.,]\d{1,2})?)(?:-[^-./]+)?(?=\.[^.]+$|$)/);
-  const matchMoneda = texto.match(/(?:mxn|pesos|\$)\s*(\d+(?:[.,]\d{1,2})?)/i);
-  const match = matchSlug || matchMoneda;
+      const texto = (nombreArchivo || "").toString();
+      const matchSlug = texto.match(/__(\d+(?:[.,]\d{1,2})?)(?:-[^-./]+)?(?=\.[^.]+$|$)/);
+      const matchMoneda = texto.match(/(?:mxn|pesos|\$)\s*(\d+(?:[.,]\d{1,2})?)/i);
+      const match = matchSlug || matchMoneda;
 
-  if (!match) return { numero: 0, texto: "Consultar precio" };
-  const numero = parseFloat(match[1].replace(",", "."));
-  if (isNaN(numero) || numero <= 0) return { numero: 0, texto: "Consultar precio" };
+      if (!match) return { numero: 0, texto: "Consultar precio" };
+      const numero = parseFloat(match[1].replace(",", "."));
+      if (isNaN(numero) || numero <= 0) return { numero: 0, texto: "Consultar precio" };
 
-  return {
-    numero,
-    texto: `$${numero.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
-  };
-}
+      return {
+        numero,
+        texto: `$${numero.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
+      };
+    }
 
-function limpiarTitulo(nombreArchivo) {
-  const sinExt = (nombreArchivo || "").replace(/\.[^/.]+$/, "");
-  const sinPrecioVista = sinExt.replace(/__\d+(?:[.,]\d{1,2})?(?:-[^-]+)?$/i, "");
-  const limpio = sinPrecioVista.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  return limpio || "Producto";
-}
+    function limpiarTitulo(nombreArchivo) {
+      const sinExt = (nombreArchivo || "").replace(/\.[^/.]+$/, "");
+      const sinPrecioVista = sinExt.replace(/__\d+(?:[.,]\d{1,2})?(?:-[^-]+)?$/i, "");
+      const limpio = sinPrecioVista.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      return limpio || "Producto";
+    }
 
     function generarFolio() {
       const ahora = new Date();
@@ -1289,7 +1325,7 @@ function limpiarTitulo(nombreArchivo) {
       (productos || []).forEach((p, idx) => {
         const titulo = limpiarTitulo(p.nombre);
         const clave = `${p.carpetaId || ""}__${normalizarTexto(titulo)}`;
-        const precioInfo = extraerPrecio(p.nombre);
+        const precioInfo = extraerPrecio(p.nombre, p.precio);
 
         if (!mapa.has(clave)) {
           mapa.set(clave, {
@@ -1571,6 +1607,8 @@ function limpiarTitulo(nombreArchivo) {
       const entrega = document.getElementById("tipoEntrega").value;
       const ref = document.getElementById("referenciaEntrega").value.trim();
       const notas = document.getElementById("clienteNotas").value.trim();
+      const whatsappNormalizado = normalizarWhatsAppMX(document.getElementById("clienteWhatsApp").value);
+      const aceptaAvisos = document.getElementById("aceptaAvisos").checked;
       const { piezas, totalTexto } = calcularTotalesCarrito();
 
       const lineas = carrito.map(i => {
@@ -1583,6 +1621,8 @@ function limpiarTitulo(nombreArchivo) {
         `Cliente: ${cliente}`,
         `Entrega: ${entrega}${ref ? ` (${ref})` : ""}`,
         notas ? `Notas: ${notas}` : null,
+        whatsappNormalizado ? `WhatsApp: ${whatsappNormalizado}` : null,
+        aceptaAvisos ? "Avisos: SÍ (acepto novedades)" : null,
         "------------------------",
         ...lineas,
         "------------------------",
@@ -1778,7 +1818,7 @@ function limpiarTitulo(nombreArchivo) {
 
     /* API Apps Script (fetch) */
     async function cargarCatalogoAPI(forzarRecarga = false) {
-      if (!API_URL || API_URL === "PEGA_AQUI_TU_URL_EXEC") {
+      if (!API_URL || API_URL.includes("PEGA_AQUI_TU_URL_EXEC")) {
         throw new Error("Configura API_URL con la URL /exec de tu Web App.");
       }
       const accion = forzarRecarga ? "refrescar" : "catalogo";
@@ -1876,10 +1916,13 @@ function limpiarTitulo(nombreArchivo) {
       document.getElementById("campoReferencia").style.display = requiereRef ? "flex" : "none";
       document.getElementById("vistaTicket").textContent = construirTextoTicket();
     });
-    ["clienteNombre", "referenciaEntrega", "clienteNotas"].forEach(id => {
+    ["clienteNombre", "referenciaEntrega", "clienteNotas", "clienteWhatsApp"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
         document.getElementById("vistaTicket").textContent = construirTextoTicket();
       });
+    });
+    document.getElementById("aceptaAvisos").addEventListener("change", () => {
+      document.getElementById("vistaTicket").textContent = construirTextoTicket();
     });
 
     document.getElementById("btnCopiarTicket").addEventListener("click", async () => {
@@ -1922,6 +1965,19 @@ function limpiarTitulo(nombreArchivo) {
       }
       refInput.classList.remove("invalido");
 
+      const waInput = document.getElementById("clienteWhatsApp");
+      const waRaw = waInput.value.trim();
+      const whatsappNormalizado = normalizarWhatsAppMX(waRaw);
+      const aceptaAvisos = document.getElementById("aceptaAvisos").checked;
+
+      if ((waRaw && !whatsappNormalizado) || (aceptaAvisos && !whatsappNormalizado)) {
+        waInput.classList.add("invalido");
+        mostrarEstadoRegistro("warn", "Ingresa un WhatsApp válido de 10 dígitos para recibir avisos.");
+        waInput.focus();
+        return;
+      }
+      waInput.classList.remove("invalido");
+
       enviandoTicket = true;
       const btnWA = document.getElementById("btnEnviarTicketWA");
       btnWA.disabled = true;
@@ -1937,6 +1993,8 @@ function limpiarTitulo(nombreArchivo) {
           document.getElementById("clienteNotas").value.trim(),
           refInput.value.trim() ? `Ref: ${refInput.value.trim()}` : ""
         ].filter(Boolean).join(" | "),
+        whatsapp: whatsappNormalizado,
+        aceptaAvisos: aceptaAvisos && Boolean(whatsappNormalizado),
         totalPiezas: piezas,
         totalTexto,
         items: carrito.map(i => ({
