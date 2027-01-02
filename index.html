@@ -1175,23 +1175,35 @@
       return !PALABRAS_SIN_TALLA.some(palabra => texto.includes(palabra));
     }
 
-    function extraerPrecio(nombreArchivo) {
-      const match = (nombreArchivo || "").match(/(\d+(?:[.,]\d{1,2})?)\s*(?:mxn|pesos|\$)?/i);
-      if (!match) return { numero: 0, texto: "Consultar precio" };
-      const limpio = match[1].replace(",", ".");
-      const numero = parseFloat(limpio);
-      if (isNaN(numero) || numero <= 0) return { numero: 0, texto: "Consultar precio" };
-      return {
-        numero,
-        texto: `$${numero.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
-      };
-    }
+function extraerPrecio(nombreArchivo, precioDirecto) {
+  if (typeof precioDirecto === "number" && !isNaN(precioDirecto) && precioDirecto > 0) {
+    return {
+      numero: precioDirecto,
+      texto: `$${precioDirecto.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
+    };
+  }
 
-    function limpiarTitulo(nombreArchivo) {
-      const sinExt = (nombreArchivo || "").replace(/\.[^/.]+$/, "");
-      const limpio = sinExt.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-      return limpio || "Producto";
-    }
+  const texto = (nombreArchivo || "").toString();
+  const matchSlug = texto.match(/__(\d+(?:[.,]\d{1,2})?)(?:-[^-./]+)?(?=\.[^.]+$|$)/);
+  const matchMoneda = texto.match(/(?:mxn|pesos|\$)\s*(\d+(?:[.,]\d{1,2})?)/i);
+  const match = matchSlug || matchMoneda;
+
+  if (!match) return { numero: 0, texto: "Consultar precio" };
+  const numero = parseFloat(match[1].replace(",", "."));
+  if (isNaN(numero) || numero <= 0) return { numero: 0, texto: "Consultar precio" };
+
+  return {
+    numero,
+    texto: `$${numero.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
+  };
+}
+
+function limpiarTitulo(nombreArchivo) {
+  const sinExt = (nombreArchivo || "").replace(/\.[^/.]+$/, "");
+  const sinPrecioVista = sinExt.replace(/__\d+(?:[.,]\d{1,2})?(?:-[^-]+)?$/i, "");
+  const limpio = sinPrecioVista.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return limpio || "Producto";
+}
 
     function generarFolio() {
       const ahora = new Date();
